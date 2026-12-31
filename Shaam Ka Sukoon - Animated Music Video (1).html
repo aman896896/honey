@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shaam Ka Sukoon — Dhoop Aur Kisse</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cormorant Garamond & Playfair Display (Poetic Serif) + Inter (Minimal UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090b16;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #fff6e8;
+    }
+
+    .font-poetic {
+      font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #090b16;
+    }
+
+    #videoCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Minimal Start Screen Overlay */
+    #startOverlay {
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.9s ease;
+    }
+
+    #startOverlay.overlay-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Subtle glowing play button */
+    .play-glow {
+      background: rgba(255, 246, 232, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(246, 178, 107, 0.45);
+      box-shadow: 0 0 36px rgba(246, 178, 107, 0.25), inset 0 0 18px rgba(255, 246, 232, 0.06);
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+    }
+
+    .play-glow:hover {
+      transform: scale(1.06);
+      background: rgba(246, 178, 107, 0.16);
+      border-color: rgba(255, 224, 178, 0.85);
+      box-shadow: 0 0 52px rgba(246, 178, 107, 0.48), inset 0 0 22px rgba(255, 246, 232, 0.12);
+    }
+
+    .play-glow:active {
+      transform: scale(0.97);
+    }
+
+    /* Minimal Auto-Hiding Bottom Bar */
+    #bottomBar {
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #bottomBar.bar-hidden {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .bar-glass {
+      background: rgba(12, 14, 28, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 246, 232, 0.12);
+    }
+
+    /* Thin Seekable Progress Bar */
+    .progress-track {
+      position: relative;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 246, 232, 0.2);
+      cursor: pointer;
+      transition: height 0.15s ease;
+    }
+
+    .progress-track:hover {
+      height: 6px;
+    }
+
+    .progress-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f6b26b, #e07a5f);
+      pointer-events: none;
+    }
+
+    .progress-thumb {
+      position: absolute;
+      top: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #fff6e8;
+      box-shadow: 0 0 8px rgba(246, 178, 107, 0.9);
+      transform: translate(-50%, -50%) scale(0.85);
+      transition: transform 0.15s ease;
+      pointer-events: none;
+    }
+
+    .progress-track:hover .progress-thumb {
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <!-- Full-Viewport Retina Canvas -->
+    <canvas id="videoCanvas"></canvas>
+
+    <!-- Direct Relative Path Audio Element -->
+    <audio id="songAudio" src="shaam_ka_sukoon.mp3" preload="auto"></audio>
+
+    <!-- Minimal Centered Start Screen Overlay -->
+    <div id="startOverlay" class="fixed inset-0 z-20 flex flex-col items-center justify-center bg-[#090b16]/55 backdrop-blur-[3px] px-6 text-center">
+      <div class="flex flex-col items-center gap-6 max-w-lg">
+        <div class="space-y-2">
+          <h1 class="font-poetic italic font-semibold text-4xl sm:text-6xl tracking-wide text-[#fff6e8] drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]">
+            Shaam Ka Sukoon
+          </h1>
+          <p class="text-xs sm:text-sm uppercase tracking-[0.34em] text-amber-200/80 font-light">
+            Dhoop Aur Kisse
+          </p>
+        </div>
+
+        <button id="startPlayBtn" aria-label="Play Shaam Ka Sukoon" class="play-glow w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center focus:outline-none">
+          <svg id="startPlayIcon" class="w-8 h-8 sm:w-9 sm:h-9 text-amber-100 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+          <svg id="startReplayIcon" class="w-8 h-8 sm:w-9 sm:h-9 text-amber-100 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Minimal Auto-Hiding Bottom Bar (Play/Pause + Progress Bar + Time Display ONLY) -->
+    <div id="bottomBar" class="bar-hidden fixed bottom-4 sm:bottom-6 left-4 right-4 z-10 max-w-2xl mx-auto">
+      <div class="bar-glass rounded-full px-4 py-2.5 flex items-center gap-3.5 shadow-2xl">
+        <!-- Play / Pause Button -->
+        <button id="playPauseBtn" aria-label="Play or Pause" class="w-8 h-8 rounded-full flex items-center justify-center text-amber-100 hover:bg-white/10 transition focus:outline-none shrink-0">
+          <svg id="iconPlay" class="w-4 h-4 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+          <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z" />
+          </svg>
+        </button>
+
+        <!-- Thin Seekable Progress Bar -->
+        <div id="progressTrack" class="progress-track flex-1">
+          <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+          <div id="progressThumb" class="progress-thumb" style="left: 0%;"></div>
+        </div>
+
+        <!-- Time Display -->
+        <div id="timeDisplay" class="text-xs tabular-nums text-amber-100/80 shrink-0 tracking-wide">
+          0:00 / 2:48
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * SHAAM KA SUKOON — DHOOP AUR KISSE
+     * Self-Contained Procedural HTML5 Canvas Animated Music Video
+     * Duration: 168s (2:48) | Tempo: 90 BPM | Direct MP3 + Graceful Clock Fallback
+     * =========================================================================
+     */
+
+    const DURATION = 168; // 2:48
+    const BPM = 90;
+    const BEAT_SEC = 60 / BPM; // 0.6667s per beat
+    const CROSSFADE = 1.8; // Smooth crossfade duration between scenes
+
+    // 7 Scenes Timeline
+    const SCENES = [
+      { id: 0, start: 0,   end: 8   }, // 1. Golden Hour Intro
+      { id: 1, start: 8,   end: 24  }, // 2. Sahil Ki Baatein
+      { id: 2, start: 24,  end: 56  }, // 3. Apne Aashiyaane
+      { id: 3, start: 56,  end: 72  }, // 4. Acoustic Bloom (Instrumental)
+      { id: 4, start: 72,  end: 88  }, // 5. Chai & Shaam Ki Hawa
+      { id: 5, start: 88,  end: 120 }, // 6. Naye Khwaab
+      { id: 6, start: 120, end: 168 }  // 7. Sukoon & Outro
+    ];
+
+    // Synchronized Kinetic Lyrics Timeline
+    const LYRICS = [
+      { start: 8,     end: 12,    text: "Jab unse mile hum shaamon mein" },
+      { start: 12,    end: 16,    text: "Wo sahil ki geeli baaton mein" },
+      { start: 16,    end: 20,    text: "Ek gehri baat thi aankhon mein" },
+      { start: 20,    end: 24,    text: "Jo keh sake hum zubaan se" },
+      { start: 24,    end: 28,    text: "Wo leke aaye hain khushi ka ik saaz" },
+      { start: 28,    end: 31,    text: "Jo saath mein bajta rahe har baar" },
+      { start: 31,    end: 34,    text: "Dekh ke mujhko hasta hua" },
+      { start: 34,    end: 37,    text: "Dil unka bas yahaan tham gaya" },
+      { start: 37,    end: 40,    text: "Hum dono apne aashiyaane hain" },
+      { start: 40,    end: 43,    text: "Jahan khwaabon ko bhi theekane hain" },
+      { start: 43,    end: 46,    text: "Jo dhoondhte the saari duniya mein" },
+      { start: 46,    end: 48.5,  text: "Wo pal yahin toh bitane hain" },
+      { start: 48.5,  end: 51,    text: "Ab mann mein khushi ka basera hai" },
+      { start: 51,    end: 53.5,  text: "Aur saath tera hi savera hai" },
+      { start: 53.5,  end: 56,    text: "Hum ek duje ke saathi hain, haan ji haan" },
+      // 56s–72s: Instrumental — no lyrics, pure visuals
+      { start: 72,    end: 74,    text: "Ab mann ye chain mein rehta hai" },
+      { start: 74,    end: 76,    text: "Tujhe dekhne ki ab aadat hai" },
+      { start: 76,    end: 78,    text: "Agar koi gham bhi dar pe aaye" },
+      { start: 78,    end: 80,    text: "Tera haath hi meri hifazat hai" },
+      { start: 80,    end: 82,    text: "Ye chai ke cup, ye shaam ki hawa" },
+      { start: 82,    end: 84,    text: "Tere saath mein sab rangeen lagta" },
+      { start: 84,    end: 86,    text: "Main tujhko dekh ke hi khush hoon" },
+      { start: 86,    end: 88,    text: "Meri chahat bas tu hi toh hai, haan ji haan" },
+      { start: 88,    end: 91,    text: "Ab mann mein khushi ka basera hai" },
+      { start: 91,    end: 93.5,  text: "Aur saath tera hi savera hai" },
+      { start: 93.5,  end: 96,    text: "Hum ek duje ke saathi hain, haan ji haan" },
+      { start: 96,    end: 98.5,  text: "Har shaam mein ab sukoon hai" },
+      { start: 98.5,  end: 101,   text: "Tere saath hi mera junoon hai" },
+      { start: 101,   end: 104,   text: "Ab darte nahin hum hain, haan ji haan" },
+      { start: 104,   end: 108,   text: "Wo leke aaye hain naye khwaab" },
+      { start: 108,   end: 112,   text: "Jo sang bunein har khwaab" },
+      { start: 112,   end: 116,   text: "Mujhe teri hi hai chahat ab" },
+      { start: 116,   end: 120,   text: "Bas tere hi naam mera har lafz" },
+      { start: 120,   end: 125,   text: "Ab mann mein khushi ka basera hai" },
+      { start: 125,   end: 130,   text: "Aur saath tera hi savera hai" },
+      { start: 130,   end: 135,   text: "Hum ek duje ke saathi hain, haan ji haan" },
+      { start: 135,   end: 140,   text: "Har shaam mein ab sukoon hai" },
+      { start: 140,   end: 146,   text: "Tere saath hi mera junoon hai" },
+      { start: 146,   end: 152,   text: "Ab darte nahin hum hain, haan ji haan" },
+      { start: 152,   end: 160,   text: "Oooooo ooooooo oooooo oooooo" },
+      { start: 160,   end: 168,   text: "Oooooo ooooooo oooooo oooooo" }
+    ];
+
+    // Application State
+    const state = {
+      isPlaying: false,
+      hasStarted: false,
+      currentTime: 0,
+      lastFrameNow: 0,
+      audioReady: false,
+      audioFailed: false,
+      idleTimer: null,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      dpr: Math.min(window.devicePixelRatio || 1, 2)
+    };
+
+    // DOM References
+    const canvas = document.getElementById('videoCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const songAudio = document.getElementById('songAudio');
+    const startOverlay = document.getElementById('startOverlay');
+    const startPlayBtn = document.getElementById('startPlayBtn');
+    const startPlayIcon = document.getElementById('startPlayIcon');
+    const startReplayIcon = document.getElementById('startReplayIcon');
+    const bottomBar = document.getElementById('bottomBar');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const progressTrack = document.getElementById('progressTrack');
+    const progressFill = document.getElementById('progressFill');
+    const progressThumb = document.getElementById('progressThumb');
+    const timeDisplay = document.getElementById('timeDisplay');
+
+    // Track audio load status for graceful fallback
+    songAudio.addEventListener('canplay', () => {
+      state.audioReady = true;
+      state.audioFailed = false;
+    });
+    songAudio.addEventListener('error', () => {
+      state.audioReady = false;
+      state.audioFailed = true;
+    });
+
+    // =========================================================================
+    // DETERMINISTIC PROCEDURAL POOLS
+    // =========================================================================
+    function seeded(n) {
+      const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    const dustMotes = Array.from({ length: 60 }, (_, i) => ({
+      x: seeded(i + 1),
+      y: seeded(i + 101),
+      r: 1 + seeded(i + 201) * 2.4,
+      speedY: 0.008 + seeded(i + 301) * 0.016,
+      phase: seeded(i + 401) * Math.PI * 2
+    }));
+
+    const bokehOrbs = Array.from({ length: 20 }, (_, i) => ({
+      x: seeded(i + 50),
+      y: seeded(i + 150),
+      r: 16 + seeded(i + 250) * 42,
+      col: i % 2 === 0 ? '246, 178, 107' : '224, 122, 95',
+      phase: seeded(i + 350) * Math.PI * 2
+    }));
+
+    const petals = Array.from({ length: 34 }, (_, i) => ({
+      x: seeded(i + 500),
+      y: seeded(i + 600),
+      size: 4 + seeded(i + 700) * 6,
+      speedX: 0.035 + seeded(i + 800) * 0.055,
+      speedY: 0.012 + seeded(i + 900) * 0.024,
+      rot: seeded(i + 1000) * Math.PI * 2,
+      rotSpeed: (seeded(i + 1100) - 0.5) * 2.4,
+      color: i % 3 === 0 ? '#f6b26b' : (i % 3 === 1 ? '#e07a5f' : '#ffe0bd')
+    }));
+
+    const stars = Array.from({ length: 140 }, (_, i) => ({
+      x: seeded(i + 1200),
+      y: seeded(i + 1300) * 0.72,
+      r: 0.6 + seeded(i + 1400) * 1.7,
+      twinkle: 1.4 + seeded(i + 1500) * 3.2,
+      phase: seeded(i + 1600) * Math.PI * 2
+    }));
+
+    const skyLanterns = Array.from({ length: 36 }, (_, i) => ({
+      x: seeded(i + 1700),
+      y: seeded(i + 1800),
+      depth: 0.38 + seeded(i + 1900) * 0.92,
+      speedY: 0.012 + seeded(i + 2000) * 0.022,
+      phase: seeded(i + 2100) * Math.PI * 2
+    }));
+
+    const fireflies = Array.from({ length: 38 }, (_, i) => ({
+      x: seeded(i + 2200),
+      y: 0.32 + seeded(i + 2300) * 0.58,
+      r: 1.4 + seeded(i + 2400) * 2.4,
+      phase: seeded(i + 2500) * Math.PI * 2,
+      speed: 0.6 + seeded(i + 2600) * 1.1
+    }));
+
+    const embers = Array.from({ length: 55 }, (_, i) => ({
+      x: seeded(i + 2700),
+      y: seeded(i + 2800),
+      r: 1.2 + seeded(i + 2900) * 2.6,
+      speedY: 0.018 + seeded(i + 3000) * 0.028,
+      phase: seeded(i + 3100) * Math.PI * 2
+    }));
+
+    // Subtle 90 BPM beat pulse (0..1)
+    function getBeatPulse(t) {
+      const frac = (t / BEAT_SEC) % 1;
+      return Math.pow(Math.max(0, 1 - frac), 2.6);
+    }
+
+    // =========================================================================
+    // 7 PROCEDURAL CANVAS 2D SCENES
+    // =========================================================================
+
+    // --- SCENE 1 (0s - 8s): Golden Hour Intro ---
+    // Cozy room window, slanted amber sunbeams, drifting dust motes, swaying sheer curtains, floating acoustic ripples
+    function drawScene1(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+
+      // Warm sun-drenched room interior backdrop
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#2a1c2e');
+      bg.addColorStop(0.45, '#59333f');
+      bg.addColorStop(1, '#1d1424');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Glowing Window Opening (left-center)
+      const winX = w * 0.14;
+      const winY = h * 0.12;
+      const winW = w * 0.36;
+      const winH = h * 0.66;
+
+      const winSky = ctx.createLinearGradient(winX, winY, winX, winY + winH);
+      winSky.addColorStop(0, '#f8c37c');
+      winSky.addColorStop(0.55, '#e89060');
+      winSky.addColorStop(1, '#9c4c57');
+      ctx.fillStyle = winSky;
+      ctx.fillRect(winX, winY, winW, winH);
+
+      // Slanted Amber Sunbeams streaming across the room
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const bx = winX + i * (winW * 0.25);
+        const beamGrad = ctx.createLinearGradient(bx, winY, bx + w * 0.45, h);
+        beamGrad.addColorStop(0, `rgba(255, 226, 168, ${0.22 + pulse * 0.05})`);
+        beamGrad.addColorStop(0.65, 'rgba(246, 178, 107, 0.08)');
+        beamGrad.addColorStop(1, 'rgba(246, 178, 107, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(bx, winY);
+        ctx.lineTo(bx + winW * 0.22, winY);
+        ctx.lineTo(bx + w * 0.56, h);
+        ctx.lineTo(bx + w * 0.32, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Window Mullions
+      ctx.fillStyle = '#1f1526';
+      ctx.fillRect(winX + winW * 0.5 - 4, winY, 8, winH);
+      ctx.fillRect(winX, winY + winH * 0.48 - 4, winW, 8);
+      ctx.strokeStyle = '#1a1120';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(winX, winY, winW, winH);
+
+      // Gently Swaying Sheer Curtains
+      const drawCurtain = (startX, dir) => {
+        const sway = Math.sin(t * 1.15 + dir) * 18;
+        ctx.fillStyle = 'rgba(255, 240, 220, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(startX, winY - 8);
+        ctx.quadraticCurveTo(startX + dir * 35 + sway, winY + winH * 0.5, startX + dir * 65 + sway * 1.3, winY + winH + 14);
+        ctx.lineTo(startX - dir * 18, winY + winH + 14);
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawCurtain(winX + 6, 1);
+      drawCurtain(winX + winW - 6, -1);
+
+      // Subtle Floating Acoustic Ripples
+      for (let i = 0; i < 3; i++) {
+        const rp = ((t * 0.28 + i * 0.33) % 1);
+        const r = 30 + rp * Math.min(w, h) * 0.35;
+        ctx.strokeStyle = `rgba(255, 228, 185, ${(1 - rp) * 0.22})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(w * 0.66, h * 0.46, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Drifting Golden Dust Motes
+      dustMotes.forEach((m) => {
+        const mx = ((m.x + Math.sin(t * 0.45 + m.phase) * 0.025 + 1) % 1) * w;
+        const my = ((m.y - t * m.speedY + 10) % 1) * h;
+        const glow = 0.35 + 0.65 * Math.sin(t * 2.2 + m.phase);
+        ctx.fillStyle = `rgba(255, 238, 196, ${glow * 0.72})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // --- SCENE 2 (8s - 24s): Sahil Ki Baatein ---
+    // Warm sunset over calm shimmering water, two silhouettes sitting side by side, layered waves, bokeh orbs
+    function drawScene2(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+      const horizonY = h * 0.54;
+
+      // Sunset Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, '#1e193a');
+      sky.addColorStop(0.45, '#7e3658');
+      sky.addColorStop(0.82, '#dc6d54');
+      sky.addColorStop(1, '#f7ba74');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, horizonY + 2);
+
+      // Setting Sun & Glow
+      const sunX = w * 0.54;
+      const sunR = Math.min(w, h) * 0.09;
+      const sunGlow = ctx.createRadialGradient(sunX, horizonY, sunR * 0.15, sunX, horizonY, sunR * 3);
+      sunGlow.addColorStop(0, 'rgba(255, 245, 214, 0.96)');
+      sunGlow.addColorStop(0.32, 'rgba(246, 178, 107, 0.55)');
+      sunGlow.addColorStop(1, 'rgba(220, 109, 84, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, horizonY, sunR * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Calm Water Reflection
+      const water = ctx.createLinearGradient(0, horizonY, 0, h);
+      water.addColorStop(0, '#be5854');
+      water.addColorStop(0.4, '#4e274a');
+      water.addColorStop(1, '#14152c');
+      ctx.fillStyle = water;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // Shimmering Sky Reflections on Water
+      for (let i = 0; i < 36; i++) {
+        const p = i / 36;
+        const ry = horizonY + Math.pow(p, 1.45) * (h - horizonY);
+        const rw = (0.04 + (1 - p) * 0.2) * w + Math.sin(t * 2 + i) * 22;
+        const rx = sunX + Math.sin(t * 1.3 + i * 0.8) * (16 + p * 38) - rw / 2;
+        ctx.fillStyle = `rgba(255, 218, 158, ${(1 - p * 0.72) * (0.26 + 0.14 * Math.sin(t * 3 + i))})`;
+        ctx.fillRect(rx, ry, rw, 1.6 + p * 2.2);
+      }
+
+      // Layered Gentle Animated Waves near Shore
+      for (let layer = 0; layer < 3; layer++) {
+        const wy = h * (0.72 + layer * 0.065);
+        ctx.fillStyle = layer === 2 ? '#120e1e' : `rgba(24, 18, 40, ${0.42 + layer * 0.2})`;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 28) {
+          const y = wy + Math.sin(x * 0.008 + t * (1.2 + layer * 0.3) + layer) * 8;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Shoreline Slope & Two Silhouettes Sitting Side by Side
+      ctx.fillStyle = '#0d0a17';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.quadraticCurveTo(w * 0.35, h * 0.78, w * 0.72, h);
+      ctx.closePath();
+      ctx.fill();
+
+      const sx = w * 0.34;
+      const sy = h * 0.86;
+      const sc = Math.min(w, h) * 0.00145;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = '#090712';
+      // Person 1
+      ctx.beginPath(); ctx.arc(-20, -64, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-22, -20, 21, 34, -0.08, 0, Math.PI * 2); ctx.fill();
+      // Person 2 (leaning slightly closer)
+      ctx.beginPath(); ctx.arc(16, -58, 14.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(20, -16, 20, 32, 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Soft Floating Bokeh Orbs
+      bokehOrbs.forEach((b) => {
+        const bx = b.x * w + Math.sin(t * 0.35 + b.phase) * 20;
+        const by = b.y * h + Math.cos(t * 0.3 + b.phase) * 14;
+        ctx.fillStyle = `rgba(${b.col}, ${0.06 + pulse * 0.03})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // --- SCENE 3 (24s - 56s): Apne Aashiyaane ---
+    // Cozy home balcony at dusk, warm fairy lights pulsing at 90 BPM, swaying potted plants, twilight sky + shooting stars
+    function drawScene3(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+
+      // Twilight Indigo-to-Peach Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#111632');
+      sky.addColorStop(0.5, '#3b2b52');
+      sky.addColorStop(0.84, '#b8685c');
+      sky.addColorStop(1, '#f3b37a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Faint Dusk Stars
+      stars.slice(0, 65).forEach((s) => {
+        const tw = 0.25 + 0.55 * Math.sin(t * s.twinkle + s.phase);
+        ctx.fillStyle = `rgba(255, 246, 232, ${tw * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h * 0.65, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Occasional Shooting Star
+      const shootT = localT % 9;
+      if (shootT < 1.0) {
+        const p = shootT;
+        const sx = w * (0.25 + p * 0.4);
+        const sy = h * (0.14 + p * 0.14);
+        const g = ctx.createLinearGradient(sx, sy, sx - 85, sy - 30);
+        g.addColorStop(0, `rgba(255, 246, 232, ${1 - p})`);
+        g.addColorStop(1, 'rgba(255, 246, 232, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 85, sy - 30);
+        ctx.stroke();
+      }
+
+      // Balcony Railing Silhouette
+      const railY = h * 0.72;
+      ctx.fillStyle = '#120f1e';
+      ctx.fillRect(0, railY, w, 8);
+      ctx.fillRect(0, h * 0.88, w, h * 0.12);
+      for (let x = 24; x < w; x += 58) {
+        ctx.fillRect(x, railY, 4, h * 0.16);
+      }
+
+      // Silhouetted Potted Plants Swaying in the Breeze (Left & Right)
+      const drawPottedPlant = (px, py, scale, phase) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#0e0b18';
+        // Pot
+        ctx.beginPath();
+        ctx.moveTo(-26, 0); ctx.lineTo(26, 0); ctx.lineTo(18, 42); ctx.lineTo(-18, 42);
+        ctx.closePath();
+        ctx.fill();
+        // Swaying leaves
+        for (let i = -2; i <= 2; i++) {
+          const sway = Math.sin(t * 1.4 + phase + i * 0.5) * 8;
+          ctx.strokeStyle = '#0e0b18';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(i * 18 + sway * 0.5, -45, i * 32 + sway, -78 + Math.abs(i) * 10);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      const pScale = Math.min(w, h) * 0.0014;
+      drawPottedPlant(w * 0.14, h * 0.82, pScale, 0);
+      drawPottedPlant(w * 0.86, h * 0.82, pScale * 1.1, 2.1);
+
+      // Warm Glowing Fairy Lights Pulsing Softly at 90 BPM
+      const drawString = (y0, sag, count, phase) => {
+        const sway = Math.sin(t * 1.0 + phase) * 8;
+        ctx.strokeStyle = 'rgba(255, 232, 195, 0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, y0);
+        ctx.quadraticCurveTo(w * 0.5, y0 + sag + sway, w, y0);
+        ctx.stroke();
+
+        for (let i = 1; i < count; i++) {
+          const u = i / count;
+          const bx = u * w;
+          const by = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (y0 + sag + sway) + u * u * y0;
+          const glowR = (18 + pulse * 8) * (0.85 + 0.15 * Math.sin(t * 2.5 + i));
+          const grad = ctx.createRadialGradient(bx, by, 1, bx, by, glowR);
+          grad.addColorStop(0, 'rgba(255, 248, 224, 0.98)');
+          grad.addColorStop(0.3, 'rgba(246, 178, 107, 0.52)');
+          grad.addColorStop(1, 'rgba(246, 178, 107, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(bx, by, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fff9e6';
+          ctx.beginPath();
+          ctx.arc(bx, by, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+
+      drawString(h * 0.12, h * 0.14, 16, 0);
+      drawString(h * 0.18, h * 0.22, 14, 1.7);
+
+      ctx.restore();
+    }
+
+    // --- SCENE 4 (56s - 72s): Acoustic Bloom (Instrumental) ---
+    // Glowing fingerpicked guitar strings vibrating, drifting flower petals, warm concentric golden sound waves
+    function drawScene4(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+
+      // Warm Indigo-Amber Acoustic Backdrop
+      const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, '#4d2b3e');
+      bg.addColorStop(0.5, '#211834');
+      bg.addColorStop(1, '#0e1024');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Concentric Golden Sound Waves
+      for (let i = 0; i < 5; i++) {
+        const p = ((t / (BEAT_SEC * 2)) + i * 0.2) % 1;
+        const r = 30 + p * Math.min(w, h) * 0.46;
+        ctx.strokeStyle = `rgba(246, 178, 107, ${(1 - p) * 0.4})`;
+        ctx.lineWidth = 2 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Stylized Soundhole Glow
+      const holeR = Math.min(w, h) * 0.14;
+      const holeGlow = ctx.createRadialGradient(cx, cy, holeR * 0.2, cx, cy, holeR * 2.2);
+      holeGlow.addColorStop(0, `rgba(246, 178, 107, ${0.32 + pulse * 0.18})`);
+      holeGlow.addColorStop(1, 'rgba(246, 178, 107, 0)');
+      ctx.fillStyle = holeGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, holeR * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(246, 178, 107, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, holeR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6 Glowing Fingerpicked Guitar Strings Spanning Across Frame
+      const activeStr = Math.floor(t / (BEAT_SEC * 0.5)) % 6;
+      const spacing = Math.min(h * 0.045, 28);
+      for (let s = 0; s < 6; s++) {
+        const sy = cy + (s - 2.5) * spacing;
+        const isPlucked = s === activeStr;
+        const amp = isPlucked ? (8 * pulse + 2) : 0.6;
+        const vib = Math.sin(t * 62 + s * 1.9) * amp;
+
+        ctx.strokeStyle = isPlucked ? '#fff6e8' : 'rgba(246, 178, 107, 0.62)';
+        ctx.lineWidth = isPlucked ? 2.4 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.quadraticCurveTo(cx, sy + vib, w, sy);
+        ctx.stroke();
+      }
+
+      // Drifting Flower Petals
+      petals.forEach((p) => {
+        const px = ((p.x + t * p.speedX * 0.6) % 1.1 - 0.05) * w;
+        const py = ((p.y + t * p.speedY) % 1.1 - 0.05) * h;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.rot + t * p.rotSpeed);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    // --- SCENE 5 (72s - 88s): Chai & Shaam Ki Hawa ---
+    // Two steaming cups of chai on a wooden table next to a window, curling steam, warm lamp glow, wind-blown leaves
+    function drawScene5(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+      const tableY = h * 0.66;
+
+      // Evening Sky Outside Window
+      const sky = ctx.createLinearGradient(0, 0, 0, tableY);
+      sky.addColorStop(0, '#201a38');
+      sky.addColorStop(0.55, '#6d3b52');
+      sky.addColorStop(1, '#cf7a5c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, tableY + 2);
+
+      // Wind-blown Leaves Drifting Outside
+      petals.forEach((p) => {
+        const px = ((p.x + t * p.speedX * 1.6) % 1.2 - 0.1) * w;
+        const py = ((p.y * 0.65 + Math.sin(t * 1.6 + p.rot) * 0.05) % 0.68) * h;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.rot + t * p.rotSpeed * 1.5);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha * 0.68;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size * 1.2, p.size * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Wooden Table Surface
+      const table = ctx.createLinearGradient(0, tableY, 0, h);
+      table.addColorStop(0, '#301d29');
+      table.addColorStop(1, '#130b16');
+      ctx.fillStyle = table;
+      ctx.fillRect(0, tableY, w, h - tableY);
+
+      // Warm Table Lamp Glow (Right Side)
+      const lampX = w * 0.72;
+      const lampY = tableY - h * 0.14;
+      const lampGlow = ctx.createRadialGradient(lampX, lampY, 10, lampX, lampY, Math.min(w, h) * 0.42);
+      lampGlow.addColorStop(0, `rgba(255, 224, 155, ${0.65 + pulse * 0.1})`);
+      lampGlow.addColorStop(0.4, 'rgba(246, 178, 107, 0.22)');
+      lampGlow.addColorStop(1, 'rgba(246, 178, 107, 0)');
+      ctx.fillStyle = lampGlow;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, Math.min(w, h) * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stylized Steaming Chai Cup Helper
+      const drawChaiCup = (cx, cy, scale, offset) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        // Saucer
+        ctx.fillStyle = '#3d2738';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 46, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Handle
+        ctx.strokeStyle = '#e8c4a2';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(32, -22, 14, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.stroke();
+
+        // Cup Body
+        ctx.fillStyle = '#f5dfc8';
+        ctx.beginPath();
+        ctx.moveTo(-32, -46);
+        ctx.lineTo(32, -46);
+        ctx.quadraticCurveTo(28, 2, 0, 2);
+        ctx.quadraticCurveTo(-28, 2, -32, -46);
+        ctx.closePath();
+        ctx.fill();
+
+        // Chai Surface
+        ctx.fillStyle = '#b96c36';
+        ctx.beginPath();
+        ctx.ellipse(0, -46, 32, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Curling Aromatic Steam Wisps
+        for (let s = 0; s < 3; s++) {
+          const sp = (t * 0.42 + s * 0.33 + offset) % 1;
+          const stAlpha = Math.sin(sp * Math.PI) * 0.44;
+          ctx.strokeStyle = `rgba(255, 246, 232, ${stAlpha})`;
+          ctx.lineWidth = 3 - sp * 1.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          const bx = (s - 1) * 14;
+          const sy = -56 - sp * 24;
+          ctx.moveTo(bx, sy);
+          ctx.bezierCurveTo(
+            bx + Math.sin(t * 2 + s) * 18, sy - 28,
+            bx - Math.cos(t * 1.8 + s) * 18, sy - 56,
+            bx + 10 + Math.sin(t * 1.4 + s) * 14, sy - 86
+          );
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      const cupScale = Math.min(w, h) * 0.0014;
+      drawChaiCup(w * 0.36, tableY + 12, cupScale, 0);
+      drawChaiCup(w * 0.51, tableY + 18, cupScale * 0.92, 0.5);
+
+      ctx.restore();
+    }
+
+    // --- SCENE 6 (88s - 120s): Naye Khwaab ---
+    // Warm glowing sky lanterns floating upward into deep starry night, dancing fireflies at 90 BPM, constellation lines
+    function drawScene6(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+
+      // Deep Starry Night Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#080b1e');
+      sky.addColorStop(0.55, '#131836');
+      sky.addColorStop(1, '#262144');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Twinkling Stars
+      stars.forEach((s) => {
+        const tw = 0.35 + 0.65 * Math.sin(t * s.twinkle + s.phase);
+        ctx.fillStyle = `rgba(255, 246, 232, ${tw * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Delicate Constellation Lines Forming in the Sky
+      const constAlpha = Math.min(1, localT / 6) * 0.24;
+      ctx.strokeStyle = `rgba(255, 232, 195, ${constAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const s1 = stars[i * 3];
+        const s2 = stars[i * 3 + 1];
+        ctx.moveTo(s1.x * w, s1.y * h);
+        ctx.lineTo(s2.x * w, s2.y * h);
+      }
+      ctx.stroke();
+
+      // Floating Glowing Sky Lanterns
+      skyLanterns.forEach((l) => {
+        const ly = ((l.y - t * l.speedY * l.depth + 10) % 1.2 - 0.1) * h;
+        const lx = l.x * w + Math.sin(t * 0.7 + l.phase) * 20 * l.depth;
+        const lw = 14 * l.depth;
+        const lh = 20 * l.depth;
+
+        const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, lw * 2.8);
+        glow.addColorStop(0, 'rgba(255, 224, 150, 0.76)');
+        glow.addColorStop(0.42, 'rgba(246, 152, 82, 0.24)');
+        glow.addColorStop(1, 'rgba(246, 152, 82, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, lw * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffcb7d';
+        ctx.beginPath();
+        ctx.roundRect(lx - lw / 2, ly - lh / 2, lw, lh, 4 * l.depth);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff8e1';
+        ctx.beginPath();
+        ctx.arc(lx, ly + lh * 0.28, lw * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Dancing Fireflies Synced to 90 BPM
+      fireflies.forEach((f) => {
+        const fx = f.x * w + Math.sin(t * f.speed + f.phase) * 32;
+        const fy = f.y * h + Math.cos(t * f.speed * 0.8 + f.phase) * 22;
+        const glow = 0.35 + 0.45 * Math.sin(t * 3 + f.phase) + pulse * 0.25;
+        const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, f.r * 4.5);
+        grad.addColorStop(0, `rgba(255, 240, 175, ${Math.min(1, glow)})`);
+        grad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fx, fy, f.r * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // --- SCENE 7 (120s - 168s): Sukoon & Outro ---
+    // Radiant golden horizon over calm river with glowing paper boats, transitioning into floating embers & starry fade-out
+    function drawScene7(ctx, w, h, t, localT, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const pulse = getBeatPulse(t);
+      const horizonY = h * 0.56;
+
+      // Transition progress toward starry fade-out (localT 28..48 -> 148s..168s)
+      const outroProg = Math.max(0, Math.min(1, (localT - 26) / 18));
+
+      // Sky Gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, '#0a0d22');
+      sky.addColorStop(0.55, '#1d1d3e');
+      sky.addColorStop(1, outroProg > 0.7 ? '#261e38' : '#7a454d');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, horizonY + 2);
+
+      // Radiant Golden Horizon Glow (fades softly during outro)
+      const horizGlow = ctx.createRadialGradient(w * 0.5, horizonY, 10, w * 0.5, horizonY, w * 0.55);
+      horizGlow.addColorStop(0, `rgba(246, 178, 107, ${(1 - outroProg * 0.85) * 0.55})`);
+      horizGlow.addColorStop(1, 'rgba(246, 178, 107, 0)');
+      ctx.fillStyle = horizGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Stars growing brighter in the outro
+      stars.forEach((s) => {
+        const tw = 0.35 + 0.65 * Math.sin(t * s.twinkle + s.phase);
+        ctx.fillStyle = `rgba(255, 246, 232, ${tw * (0.4 + outroProg * 0.55)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h * 0.75, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Calm River Water
+      const river = ctx.createLinearGradient(0, horizonY, 0, h);
+      river.addColorStop(0, '#2c223c');
+      river.addColorStop(1, '#0b0d1d');
+      ctx.fillStyle = river;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // Glowing Paper Boats Drifting Gently on the River
+      const boats = [
+        { x0: 0.22, y: 0.66, speed: 0.012, scale: 0.85 },
+        { x0: 0.56, y: 0.73, speed: 0.009, scale: 1.1 },
+        { x0: 0.78, y: 0.63, speed: 0.014, scale: 0.7 }
+      ];
+      boats.forEach((b, idx) => {
+        const bx = ((b.x0 + localT * b.speed) % 1.2 - 0.1) * w;
+        const by = b.y * h + Math.sin(t * 1.8 + idx) * 3;
+        const sc = b.scale * Math.min(w, h) * 0.0014;
+        const boatAlpha = Math.max(0, 1 - outroProg * 1.2);
+        if (boatAlpha <= 0.01) return;
+
+        ctx.save();
+        ctx.globalAlpha = alpha * boatAlpha;
+        ctx.translate(bx, by);
+        ctx.scale(sc, sc);
+
+        // Warm glow around boat
+        const bg = ctx.createRadialGradient(0, -10, 4, 0, -10, 68);
+        bg.addColorStop(0, `rgba(255, 224, 155, ${0.55 + pulse * 0.15})`);
+        bg.addColorStop(1, 'rgba(246, 178, 107, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, -10, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Paper Boat Silhouette
+        ctx.fillStyle = '#ffe5c2';
+        ctx.beginPath();
+        ctx.moveTo(-36, 0);
+        ctx.lineTo(36, 0);
+        ctx.lineTo(22, 16);
+        ctx.lineTo(-22, 16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sail / Center Fold
+        ctx.fillStyle = '#fff5e6';
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.lineTo(0, -28);
+        ctx.lineTo(18, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Soft Floating Golden Embers Rising
+      embers.forEach((e) => {
+        const ex = e.x * w + Math.sin(t * 0.9 + e.phase) * 26;
+        const ey = ((e.y - t * e.speedY + 10) % 1) * h;
+        const glow = 0.35 + 0.65 * Math.sin(t * 2.4 + e.phase);
+        ctx.fillStyle = `rgba(255, 214, 148, ${glow * 0.78})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, e.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Peaceful Final Fade-Out (163s - 168s)
+      if (localT > 43) {
+        const fade = Math.min(1, (localT - 43) / 5);
+        ctx.fillStyle = `rgba(9, 11, 22, ${fade * 0.92})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      ctx.restore();
+    }
+
+    const SCENE_DRAWERS = [drawScene1, drawScene2, drawScene3, drawScene4, drawScene5, drawScene6, drawScene7];
+
+    // =========================================================================
+    // KINETIC LYRICS RENDERER
+    // =========================================================================
+    function drawLyrics(ctx, w, h, t) {
+      const active = LYRICS.find((l) => t >= l.start && t < l.end);
+      if (!active) return;
+
+      const dur = active.end - active.start;
+      const fadeDur = Math.min(0.6, dur * 0.25);
+      let alpha = 1;
+      if (t - active.start < fadeDur) {
+        alpha = (t - active.start) / fadeDur;
+      } else if (active.end - t < fadeDur) {
+        alpha = (active.end - t) / fadeDur;
+      }
+      alpha = Math.max(0, Math.min(1, alpha));
+
+      // Subtle upward drift
+      const progress = (t - active.start) / dur;
+      const driftY = (1 - alpha) * 8 - progress * 8;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const fontSize = Math.max(20, Math.min(w * 0.032, 38));
+      ctx.font = `italic 600 ${fontSize}px "Playfair Display", "Cormorant Garamond", Georgia, serif`;
+      ctx.shadowColor = 'rgba(8, 10, 22, 0.88)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#fff6e8';
+
+      ctx.fillText(active.text, w / 2, h * 0.78 + driftY);
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // CINEMATIC VIGNETTE & LETTERBOX BARS
+    // =========================================================================
+    function drawCinematicPost(ctx, w, h) {
+      // Warm radial vignette
+      const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, 'rgba(7, 8, 18, 0.56)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle cinematic letterbox bars
+      const barH = Math.min(Math.max(h * 0.065, 28), 72);
+      ctx.fillStyle = '#070812';
+      ctx.fillRect(0, 0, w, barH);
+      ctx.fillRect(0, h - barH, w, barH);
+    }
+
+    // =========================================================================
+    // MAIN 60 FPS RENDER LOOP
+    // =========================================================================
+    function getSceneIndex(t) {
+      for (let i = SCENES.length - 1; i >= 0; i--) {
+        if (t >= SCENES[i].start) return i;
+      }
+      return 0;
+    }
+
+    function render(t) {
+      const w = state.width;
+      const h = state.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const idx = getSceneIndex(t);
+      const curr = SCENES[idx];
+      const localT = t - curr.start;
+
+      if (idx > 0 && localT < CROSSFADE) {
+        const prev = SCENES[idx - 1];
+        const blend = localT / CROSSFADE;
+        SCENE_DRAWERS[idx - 1](ctx, w, h, t, t - prev.start, 1);
+        SCENE_DRAWERS[idx](ctx, w, h, t, localT, blend);
+      } else {
+        SCENE_DRAWERS[idx](ctx, w, h, t, localT, 1);
+      }
+
+      drawLyrics(ctx, w, h, t);
+      drawCinematicPost(ctx, w, h);
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? '0' : ''}${r}`;
+    }
+
+    function updateProgressUI() {
+      const pct = Math.min(100, (state.currentTime / DURATION) * 100);
+      progressFill.style.width = `${pct}%`;
+      progressThumb.style.left = `${pct}%`;
+      timeDisplay.textContent = `${formatTime(state.currentTime)} / ${formatTime(DURATION)}`;
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      if (!state.lastFrameNow) state.lastFrameNow = now;
+      const dt = Math.min((now - state.lastFrameNow) / 1000, 0.1);
+      state.lastFrameNow = now;
+
+      if (state.isPlaying) {
+        // Prioritize songAudio.currentTime whenever the MP3 is loaded and playing;
+        // gracefully fall back to performance.now() delta if the MP3 isn't available.
+        if (!state.audioFailed && !songAudio.paused && songAudio.readyState >= 2) {
+          state.currentTime = Math.min(DURATION, songAudio.currentTime);
+        } else {
+          state.currentTime = Math.min(DURATION, state.currentTime + dt);
+        }
+
+        if (state.currentTime >= DURATION) {
+          state.currentTime = DURATION;
+          pausePlayback(true);
+        }
+      }
+
+      render(state.currentTime);
+      updateProgressUI();
+    }
+
+    // =========================================================================
+    // PLAYBACK & AUTO-HIDING CONTROLS
+    // =========================================================================
+    function syncIcons() {
+      iconPlay.classList.toggle('hidden', state.isPlaying);
+      iconPause.classList.toggle('hidden', !state.isPlaying);
+    }
+
+    function showBottomBar() {
+      if (!state.hasStarted) return;
+      bottomBar.classList.remove('bar-hidden');
+      clearTimeout(state.idleTimer);
+      if (state.isPlaying) {
+        state.idleTimer = setTimeout(() => {
+          if (state.isPlaying) bottomBar.classList.add('bar-hidden');
+        }, 2500);
+      }
+    }
+
+    function startPlayback() {
+      if (state.currentTime >= DURATION - 0.15) {
+        state.currentTime = 0;
+        if (!state.audioFailed) {
+          try { songAudio.currentTime = 0; } catch (_) {}
+        }
+      }
+
+      state.hasStarted = true;
+      state.isPlaying = true;
+      startOverlay.classList.add('overlay-hidden');
+
+      // Attempt to play shaam_ka_sukoon.mp3; fall back silently if missing
+      if (!state.audioFailed) {
+        try {
+          songAudio.currentTime = state.currentTime;
+          const playPromise = songAudio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              state.audioFailed = true;
+            });
+          }
+        } catch (_) {
+          state.audioFailed = true;
+        }
+      }
+
+      syncIcons();
+      showBottomBar();
+    }
+
+    function pausePlayback(ended = false) {
+      state.isPlaying = false;
+      if (!songAudio.paused) {
+        try { songAudio.pause(); } catch (_) {}
+      }
+      syncIcons();
+
+      if (ended) {
+        startPlayIcon.classList.add('hidden');
+        startReplayIcon.classList.remove('hidden');
+        startOverlay.classList.remove('overlay-hidden');
+        bottomBar.classList.add('bar-hidden');
+      } else {
+        showBottomBar();
+      }
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) pausePlayback(false);
+      else startPlayback();
+    }
+
+    function seekTo(sec) {
+      state.currentTime = Math.max(0, Math.min(DURATION, sec));
+      if (!state.audioFailed && songAudio.readyState >= 1) {
+        try {
+          songAudio.currentTime = Math.min(songAudio.duration || DURATION, state.currentTime);
+        } catch (_) {}
+      }
+      render(state.currentTime);
+      updateProgressUI();
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & RETINA RESIZE
+    // =========================================================================
+    function handleResize() {
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      render(state.currentTime);
+    }
+
+    startPlayBtn.addEventListener('click', startPlayback);
+    playPauseBtn.addEventListener('click', togglePlayback);
+
+    // Seekable Progress Bar (Mouse & Touch)
+    let isSeeking = false;
+    function seekFromEvent(e) {
+      const rect = progressTrack.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      seekTo(ratio * DURATION);
+    }
+
+    progressTrack.addEventListener('mousedown', (e) => { isSeeking = true; seekFromEvent(e); });
+    window.addEventListener('mousemove', (e) => {
+      showBottomBar();
+      if (isSeeking) seekFromEvent(e);
+    });
+    window.addEventListener('mouseup', () => { isSeeking = false; });
+
+    progressTrack.addEventListener('touchstart', (e) => { isSeeking = true; seekFromEvent(e); }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      showBottomBar();
+      if (isSeeking) seekFromEvent(e);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isSeeking = false; });
+
+    // Spacebar toggles Play/Pause
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayback();
+      }
+    });
+
+    window.addEventListener('resize', handleResize);
+
+    // Start Animation Loop on Window Load
+    window.onload = function () {
+      handleResize();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
